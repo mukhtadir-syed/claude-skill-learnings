@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Anatomy of a Great Claude Skill — A Learning Walkthrough</title>
+<style>
+  :root {
+    --ink: #1a1a1a;
+    --ink-soft: #4a4a4a;
+    --ink-muted: #6b6b6b;
+    --bg: #fafaf7;
+    --panel: #ffffff;
+    --rule: #e6e3dc;
+    --before: #fbecec;
+    --before-edge: #d97070;
+    --before-text: #842727;
+    --after: #ecf5ee;
+    --after-edge: #5fa170;
+    --after-text: #1f5b30;
+    --accent: #2f4858;
+    --highlight: #fff3cd;
+    --severity-high: #c0392b;
+    --severity-med: #d68910;
+    --severity-low: #2e86c1;
+    --code-bg: #f4f1ec;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+
+  .page {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 48px 40px 96px;
+  }
+
+  header.cover {
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 32px;
+    margin-bottom: 40px;
+  }
+
+  header.cover .eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-size: 12px;
+    color: var(--ink-muted);
+    margin-bottom: 12px;
+  }
+
+  header.cover h1 {
+    font-size: 38px;
+    line-height: 1.15;
+    margin: 0 0 8px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  header.cover .subtitle {
+    font-size: 18px;
+    color: var(--ink-soft);
+    font-style: italic;
+    margin-bottom: 24px;
+  }
+
+  header.cover .lede {
+    font-size: 16px;
+    color: var(--ink-soft);
+    max-width: 640px;
+  }
+
+  h2 {
+    font-size: 26px;
+    margin: 56px 0 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink);
+  }
+
+  h3 {
+    font-size: 19px;
+    margin: 32px 0 10px;
+    color: var(--accent);
+  }
+
+  h4 {
+    font-size: 16px;
+    margin: 20px 0 6px;
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  p { margin: 0 0 14px; }
+
+  a { color: var(--accent); }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 20px 24px;
+    margin: 20px 0;
+  }
+
+  .callout {
+    background: var(--highlight);
+    border-left: 4px solid #d4a017;
+    padding: 14px 18px;
+    border-radius: 4px;
+    margin: 18px 0;
+    font-size: 15px;
+  }
+
+  .callout strong { color: #6b5510; }
+
+  /* Skill anatomy diagram */
+  .anatomy {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 24px 0;
+  }
+
+  .anatomy .layer {
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 14px 18px;
+    background: var(--panel);
+    position: relative;
+  }
+
+  .anatomy .layer .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--ink-muted);
+    margin-bottom: 4px;
+  }
+
+  .anatomy .layer .name {
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .anatomy .layer .when {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+
+  .anatomy .layer.frontmatter { border-left: 4px solid var(--severity-low); }
+  .anatomy .layer.body { border-left: 4px solid var(--severity-med); }
+  .anatomy .layer.support { border-left: 4px solid var(--ink-muted); }
+
+  .anatomy .arrow {
+    text-align: center;
+    color: var(--ink-muted);
+    font-size: 18px;
+    margin: -4px 0;
+  }
+
+  /* Issue heat-map */
+  table.heatmap {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 14px;
+  }
+
+  table.heatmap th,
+  table.heatmap td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+
+  table.heatmap th {
+    background: #f1ede5;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-muted);
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: white;
+  }
+
+  .badge.high { background: var(--severity-high); }
+  .badge.med { background: var(--severity-med); }
+  .badge.low { background: var(--severity-low); }
+
+  /* Before/after panels */
+  .ba-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin: 22px 0;
+  }
+
+  .ba-grid > div {
+    border-radius: 6px;
+    padding: 16px 18px;
+    border: 1px solid;
+  }
+
+  .ba-grid .before {
+    background: var(--before);
+    border-color: var(--before-edge);
+  }
+
+  .ba-grid .after {
+    background: var(--after);
+    border-color: var(--after-edge);
+  }
+
+  .ba-grid .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 8px;
+    font-weight: 700;
+  }
+
+  .ba-grid .before .label { color: var(--before-text); }
+  .ba-grid .after .label { color: var(--after-text); }
+
+  .ba-grid .quote {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 13px;
+    background: rgba(255,255,255,0.7);
+    padding: 10px 12px;
+    border-radius: 4px;
+    margin-top: 8px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+  }
+
+  .principle-caption {
+    text-align: center;
+    font-size: 13px;
+    color: var(--ink-muted);
+    margin-top: -10px;
+    margin-bottom: 28px;
+    font-style: italic;
+  }
+
+  /* Folder tree */
+  pre.tree {
+    background: var(--code-bg);
+    padding: 18px 22px;
+    border-radius: 6px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-x: auto;
+    margin: 18px 0;
+    color: var(--ink);
+  }
+
+  pre.tree .annotate {
+    color: var(--ink-muted);
+    font-style: italic;
+  }
+
+  /* Flow diagram */
+  .flow {
+    margin: 26px 0;
+  }
+
+  .flow .stage {
+    display: flex;
+    align-items: stretch;
+    gap: 16px;
+    margin-bottom: 12px;
+  }
+
+  .flow .node {
+    flex: 1;
+    background: var(--panel);
+    border: 1.5px solid var(--rule);
+    border-radius: 6px;
+    padding: 12px 16px;
+    text-align: center;
+  }
+
+  .flow .node.orchestrator {
+    border-color: var(--accent);
+    background: #f0f4f7;
+    font-weight: 600;
+  }
+
+  .flow .node.subagent {
+    border-color: var(--severity-low);
+    background: #eaf3fa;
+  }
+
+  .flow .node .role {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--ink-muted);
+    margin-bottom: 4px;
+  }
+
+  .flow .node .name {
+    font-weight: 600;
+    font-size: 14px;
+  }
+
+  .flow .node .desc {
+    font-size: 12px;
+    color: var(--ink-soft);
+    margin-top: 4px;
+  }
+
+  .flow .arrow-down {
+    text-align: center;
+    color: var(--ink-muted);
+    font-size: 20px;
+    line-height: 1;
+    margin: 4px 0;
+  }
+
+  /* Eval flow */
+  .eval-flow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 24px 0;
+    flex-wrap: wrap;
+  }
+
+  .eval-flow .step {
+    flex: 1;
+    min-width: 130px;
+    background: var(--panel);
+    border: 1.5px solid var(--rule);
+    border-radius: 6px;
+    padding: 12px 14px;
+    text-align: center;
+    font-size: 13px;
+  }
+
+  .eval-flow .step.start { border-color: var(--severity-low); }
+  .eval-flow .step.action { border-color: var(--accent); }
+  .eval-flow .step.result { border-color: var(--after-edge); }
+
+  .eval-flow .arr {
+    color: var(--ink-muted);
+    font-size: 18px;
+    flex: 0 0 auto;
+  }
+
+  /* Takeaways */
+  .takeaways {
+    counter-reset: take;
+    list-style: none;
+    padding: 0;
+    margin: 18px 0;
+  }
+
+  .takeaways li {
+    counter-increment: take;
+    padding: 14px 16px 14px 56px;
+    margin-bottom: 10px;
+    background: var(--panel);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    position: relative;
+  }
+
+  .takeaways li::before {
+    content: counter(take);
+    position: absolute;
+    left: 16px;
+    top: 12px;
+    width: 28px;
+    height: 28px;
+    background: var(--accent);
+    color: white;
+    border-radius: 50%;
+    text-align: center;
+    line-height: 28px;
+    font-weight: 600;
+    font-size: 14px;
+  }
+
+  /* Glossary */
+  dl.glossary {
+    margin: 16px 0;
+  }
+
+  dl.glossary dt {
+    font-weight: 600;
+    margin-top: 14px;
+    color: var(--accent);
+  }
+
+  dl.glossary dd {
+    margin: 4px 0 0;
+    color: var(--ink-soft);
+    font-size: 14px;
+  }
+
+  /* Why-this-matters block */
+  .why {
+    background: linear-gradient(180deg, #fdf9f0 0%, #fbf5e7 100%);
+    border: 1px solid #ead9a8;
+    border-radius: 6px;
+    padding: 22px 26px;
+    margin: 32px 0;
+  }
+
+  .why h3 {
+    margin-top: 0;
+    color: #6b5510;
+  }
+
+  /* Footer */
+  footer {
+    margin-top: 72px;
+    padding-top: 24px;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-muted);
+    font-size: 13px;
+  }
+
+  footer .further-reading {
+    margin-bottom: 18px;
+  }
+
+  footer .further-reading h3 {
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+
+  footer ul {
+    padding-left: 18px;
+    margin: 0;
+  }
+
+  footer li { margin-bottom: 4px; }
+
+  /* Print rules */
+  @media print {
+    body { background: white; font-size: 11pt; }
+    .page { padding: 0; }
+    h2 { break-after: avoid; }
+    .ba-grid, .flow, .anatomy, .eval-flow { break-inside: avoid; }
+    .panel, .why, .callout { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="cover">
+  <div class="eyebrow">Learning walkthrough</div>
+  <h1>Anatomy of a Great Claude Skill</h1>
+  <div class="subtitle">Using a registry price hike skill rebuild as a teaching example</div>
+  <p class="lede">
+    A teammate wrote a v1 of a Claude Code skill — we rebuilt it together. This document captures what we learned in the process, so the next skill (yours or anyone's) starts stronger. By the end you'll know what makes a skill great, what trips up first-time authors, and how to spot the same patterns next time.
+  </p>
+  <p class="lede" style="font-size:14px; color:var(--ink-muted);">
+    What's in here: a primer on Claude skills · the five principles of good skill design · what was lacking in v1 and why · the shape of the rebuilt skill · the new safety net of evals · five takeaways to keep.
+  </p>
+</header>
+
+<!-- Section 1.5: Why this matters -->
+<section class="why">
+  <h3>Why this matters for the work you do</h3>
+  <p>
+    Skill-writing isn't really about coding. It's about teaching Claude how your team gets things done — once, durably, in a form anyone can re-use. A good prompt helps you with one task today; a good skill helps your team with the same class of tasks every week.
+  </p>
+  <p>
+    For a PM, that distinction is meaningful. The difference between <em>using</em> AI and <em>configuring</em> AI is the difference between a personal productivity boost and a real team automation. Every minute spent thinking about how a skill should behave is a minute multiplied across every future invocation of it. The principles below are the leverage.
+  </p>
+</section>
+
+<!-- Section 2: What is a Claude skill? -->
+<h2>What is a Claude skill?</h2>
+<p>
+  A skill is a folder of instructions. Claude reads it when something the user says matches the skill's purpose. Two parts matter most:
+</p>
+<ul>
+  <li><strong>Frontmatter</strong> — the short metadata at the top of the main file. Includes the skill's name and its description.</li>
+  <li><strong>Body</strong> — the procedure Claude follows once the skill fires.</li>
+</ul>
+<p>
+  The single most important idea about skills is <strong>progressive disclosure</strong>. Claude doesn't load every skill's full body all the time — it would run out of memory. Instead:
+</p>
+
+<div class="anatomy">
+  <div class="layer frontmatter">
+    <div class="label">Always loaded</div>
+    <div class="name">Frontmatter (name + description)</div>
+    <div class="when">Claude reads this for every skill at startup, so it can decide which one to fire.</div>
+  </div>
+  <div class="arrow">▼</div>
+  <div class="layer body">
+    <div class="label">Loaded when triggered</div>
+    <div class="name">SKILL.md body</div>
+    <div class="when">The procedure. Loaded only when this specific skill is invoked.</div>
+  </div>
+  <div class="arrow">▼</div>
+  <div class="layer support">
+    <div class="label">Loaded only when needed</div>
+    <div class="name">Reference files, scripts, templates</div>
+    <div class="when">Claude reads these on demand — they don't sit in memory just in case.</div>
+  </div>
+</div>
+
+<p>
+  This is why a bloated skill is expensive. Every line in the body sits in Claude's working memory for the whole conversation, competing with everything else the user wants to do. Lean skills perform better.
+</p>
+
+<!-- Section 3: Five principles -->
+<h2>The five things that make a skill great</h2>
+
+<h3>1. Descriptions trigger thoughtfully</h3>
+<p>
+  The description field is the only thing Claude sees across all skills, all the time. It has one job: tell Claude when to fire the skill — and just as importantly, when not to. A vague description either misses real cases or fires on irrelevant ones. The best descriptions are written in the third person, name three or four exact phrases the user is likely to say, and avoid words like "always" and "even casually."
+</p>
+
+<h3>2. The body stays lean</h3>
+<p>
+  A great skill body orchestrates — it routes, sequences, and decides. It does not hold every email template, every column mapping, every Python snippet. Those live in supporting files (a <em>references</em> folder, an <em>assets</em> folder, a <em>scripts</em> folder). Think of the body as the index of a recipe book; the actual recipes are on separate pages. This keeps Claude's working memory uncluttered and makes the skill easier to maintain.
+</p>
+
+<h3>3. Reality before ambition</h3>
+<p>
+  A skill can only do what the available tools actually let it do. If your skill says "save this email as a draft in Outlook," but the connected Microsoft 365 tool only lets Claude <em>read</em> Outlook, the skill will fail every time. Before designing a workflow, list the tools available and what each one can do. Build only what reality supports — and be explicit about the workarounds where reality falls short.
+</p>
+
+<h3>4. Data lives in data files, not in the skill</h3>
+<p>
+  Anything that changes over time — file paths on someone's machine, a snapshot of current prices, who runs which workflow — does not belong in the skill body. Such things rot. A skill that says "the current GoDaddy prices are X, Y, Z as of May 2026" is wrong by July. Move that kind of content into a config file, a data file, or the actual source-of-truth spreadsheet. The skill stays current because it doesn't pretend to remember what it can't.
+</p>
+
+<h3>5. Evals catch regressions</h3>
+<p>
+  A skill that writes spreadsheets, sends notifications, or schedules reminders is consequential. When you change such a skill, you need to know whether the change broke anything. Evals are a small set of test cases — example inputs and the outputs you expect — that you can run any time. Think of them as spell-check for the skill: they don't guarantee perfection, but they catch the obvious mistakes before anyone else sees them.
+</p>
+
+<!-- Section 4: What was lacking -->
+<h2>What was lacking in the v1 skill</h2>
+<p>
+  Most of the issues below are completely typical of a first skill. They are the things experienced authors learn to look for after a few iterations. Grouped into five categories:
+</p>
+
+<table class="heatmap">
+  <thead>
+    <tr>
+      <th style="width:14%;">Severity</th>
+      <th style="width:30%;">Category</th>
+      <th>What was happening, in plain language</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><span class="badge med">Med</span></td>
+      <td><strong>A. The description over-triggered</strong></td>
+      <td>The description said the skill should fire "even casually" whenever pricing came up. That meant the skill could spring into action during unrelated chats — a meeting prep, a vendor email, a budgeting note — wasting time and cluttering the conversation.</td>
+    </tr>
+    <tr>
+      <td><span class="badge high">High</span></td>
+      <td><strong>B. The body was too big and too inline</strong></td>
+      <td>The skill was 350 lines, and almost everything lived inside it: a 25-row spreadsheet column mapping, the full email template, Python pseudo-code, a hardcoded list of past price changes. Every invocation paid the cost of all that, even when most of it wasn't relevant.</td>
+    </tr>
+    <tr>
+      <td><span class="badge high">High</span></td>
+      <td><strong>C. Reality mismatch</strong></td>
+      <td>Step 5 instructed Claude to "save the team email as a draft in Outlook." The Microsoft 365 tool available to Claude has no draft-save capability — it can only read Outlook. So that step could never have worked. The skill was written against an imagined version of the tool, not the real one.</td>
+    </tr>
+    <tr>
+      <td><span class="badge high">High</span></td>
+      <td><strong>D. Hardcoded user-specific data</strong></td>
+      <td>File paths pointing to one specific machine. The author's name embedded in the body. A snapshot of "known past-effective price changes as of May 2026" — content that would be wrong within weeks. None of this should live inside a skill that other people might use or that should keep working over time.</td>
+    </tr>
+    <tr>
+      <td><span class="badge med">Med</span></td>
+      <td><strong>E. No safety net</strong></td>
+      <td>No fixtures, no expected outputs, no way to test whether the skill still worked after a tweak. Combined with a skill that writes files and sends notifications, this meant any future change was a leap of faith.</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <strong>Worth noting:</strong> none of these issues mean the v1 was "bad." Every one of them is something Anthropic's own documentation explicitly warns about — which is exactly why these warnings exist. They're the lessons of the first skill, written down by people who'd written many.
+</div>
+
+<!-- Section 5: Anatomy of the rebuild -->
+<h2>The shape of the rebuilt skill</h2>
+<p>
+  The rebuild keeps the same job — process registry price hike emails — but reorganises it into a folder where every kind of content has a clear home.
+</p>
+
+<pre class="tree">pricing-change-monitor/
+├── SKILL.md                    <span class="annotate">— the orchestrator (~120 lines)</span>
+├── config.yaml                 <span class="annotate">— paths and recipient lists</span>
+├── references/                 <span class="annotate">— detail loaded only when needed</span>
+│   ├── tracker-schema.md
+│   ├── ob-pricing-rules.md
+│   ├── search-queries.md
+│   └── m365-connector-limits.md
+├── assets/                     <span class="annotate">— templates Claude renders</span>
+│   └── team-notification-template.md
+├── scripts/                    <span class="annotate">— deterministic Python utilities</span>
+│   ├── update_tracker.py
+│   ├── update_ob_pricing.py
+│   └── extract_xlsx_prices.py
+└── evals/                      <span class="annotate">— the safety net</span>
+    ├── fixtures/   (7 example emails)
+    ├── expected/   (7 expected outputs)
+    └── runs/       (timestamped reports)</pre>
+
+<p>
+  Each subfolder has one purpose:
+</p>
+<ul>
+  <li><strong>references/</strong> holds detailed documentation Claude reads on demand — the spreadsheet column map, the rules for the Order Box file, the Outlook search queries, and what the M365 tool can and can't do.</li>
+  <li><strong>assets/</strong> holds templates — like the team email body, ready to be filled in with placeholders.</li>
+  <li><strong>scripts/</strong> holds deterministic Python: writing rows to the tracker, updating the pricing file, parsing prices out of a spreadsheet. Code is more reliable than asking Claude to regenerate it every time.</li>
+  <li><strong>evals/</strong> is the safety net. More on that in the next section.</li>
+</ul>
+
+<h3>How the work flows</h3>
+<p>
+  The rebuilt skill is also <em>agentic</em>: rather than the main file doing everything itself, it delegates specific jobs to specialised subagents — each with its own narrow purpose and its own restricted set of tools.
+</p>
+
+<div class="flow">
+  <div class="stage">
+    <div class="node orchestrator">
+      <div class="role">Orchestrator</div>
+      <div class="name">SKILL.md</div>
+      <div class="desc">Routes the workflow. Asks for approval before any write.</div>
+    </div>
+  </div>
+  <div class="arrow-down">▼</div>
+  <div class="stage">
+    <div class="node subagent">
+      <div class="role">Subagent</div>
+      <div class="name">pricing-email-extractor</div>
+      <div class="desc">Reads the email and returns structured data, one row per TLD.</div>
+    </div>
+    <div class="node subagent">
+      <div class="role">Subagent</div>
+      <div class="name">pricing-tracker-writer</div>
+      <div class="desc">Appends approved rows to the tracker spreadsheet.</div>
+    </div>
+    <div class="node subagent">
+      <div class="role">Subagent</div>
+      <div class="name">pricing-eval-runner</div>
+      <div class="desc">Runs the test fixtures and reports pass/fail.</div>
+    </div>
+  </div>
+</div>
+
+<p>
+  Subagents matter because each one has a single, narrow job and only the tools it needs. The extractor cannot edit files. The writer cannot search emails. The eval-runner cannot send messages. This means a mistake or a confused step is contained — it can't sprawl into the rest of the system.
+</p>
+
+<!-- Section 6: Side-by-side -->
+<h2>Side-by-side: what changed</h2>
+<p>
+  Four concrete examples. Each pair shows a piece of the v1 skill and the same piece in the rebuild, with a note on the principle behind the change.
+</p>
+
+<h4>The description</h4>
+<div class="ba-grid">
+  <div class="before">
+    <div class="label">Before</div>
+    <div>The skill said it should fire whenever someone <em>casually</em> mentioned pricing. It listed many trigger phrases, but also told Claude to "use proactively… even casually."</div>
+    <div class="quote">Use proactively whenever a registry email, domain pricing notice, or price hike communication is mentioned — even casually.</div>
+  </div>
+  <div class="after">
+    <div class="label">After</div>
+    <div>The new description focuses on active intent. It fires when someone is clearly trying to process a price hike, not when pricing comes up in passing conversation.</div>
+    <div class="quote">Use when the user explicitly asks to "process price hike emails", "update the price hike tracker", "run the pricing change monitor", or forwards a registry pricing notice with intent to process it.</div>
+  </div>
+</div>
+<p class="principle-caption">Principle: a description should narrow the firing window, not widen it.</p>
+
+<h4>The hardcoded price tables</h4>
+<div class="ba-grid">
+  <div class="before">
+    <div class="label">Before</div>
+    <div>A long list of "known past-effective price changes (as of May 2026)" was inlined in the skill — GoDaddy's 27 TLDs, EURid, XYZ, etc. Two months later this snapshot is wrong.</div>
+    <div class="quote">#### GoDaddy Registry — effective 01 Apr 2026
+| beer | 24 | 25 |
+| biz  | 16 | 18 |
+| boston | 15 | 18 |
+... (24 more)</div>
+  </div>
+  <div class="after">
+    <div class="label">After</div>
+    <div>The list is gone entirely. The skill processes whatever email comes in. The tracker spreadsheet — already the source of truth — keeps the history.</div>
+    <div class="quote">(no hardcoded prices in the skill;
+the tracker spreadsheet is the source of truth)</div>
+  </div>
+</div>
+<p class="principle-caption">Principle: data that ages does not live inside the instructions.</p>
+
+<h4>Step 5 — the team notification</h4>
+<div class="ba-grid">
+  <div class="before">
+    <div class="label">Before</div>
+    <div>The skill instructed Claude to save the email as a draft in Outlook. The Microsoft 365 tool has no such capability — it can only read Outlook. So the step could never have worked, and the fallback of writing a local file was buried as a last resort.</div>
+    <div class="quote">Use the Outlook draft/save capability (not send) with…
+If the Outlook draft API is unavailable, save the full email content to a file…</div>
+  </div>
+  <div class="after">
+    <div class="label">After</div>
+    <div>The skill writes the notification to a local file in your output folder, with the recipient list at the top. You open it, copy the body, and paste into a new Outlook message. This was the only workable path all along — it's now the primary path, openly explained.</div>
+    <div class="quote">The Microsoft 365 connector is read-only — no Outlook draft API exists. The skill writes the notification to a local file for the user to copy-paste into Outlook manually.</div>
+  </div>
+</div>
+<p class="principle-caption">Principle: design against the real tool, not the imagined one.</p>
+
+<h4>The folder shape</h4>
+<div class="ba-grid">
+  <div class="before">
+    <div class="label">Before</div>
+    <div>One file. 348 lines. Every concern — orchestration, templates, column maps, Python, hardcoded data — packed together.</div>
+    <div class="quote">PriceHikeTracker.md   (one file, 348 lines)</div>
+  </div>
+  <div class="after">
+    <div class="label">After</div>
+    <div>A folder where each kind of content has a home. The orchestrator is 120 lines and only orchestrates. Everything else lives where it makes sense.</div>
+    <div class="quote">SKILL.md         (120 lines, orchestration)
+config.yaml      (paths)
+references/      (4 detail docs)
+assets/          (1 template)
+scripts/         (3 utilities)
+evals/           (test suite)</div>
+  </div>
+</div>
+<p class="principle-caption">Principle: every kind of content has a home; the body stays focused.</p>
+
+<!-- Section 7: Evals -->
+<h2>The new safety net: evals</h2>
+<p>
+  Evals are the quiet hero of the rebuild. They are small, repeatable tests that confirm the skill still does what it's supposed to do. The analogy is spell-check: it can't write the email for you, but it catches the obvious mistakes before anyone else sees them.
+</p>
+
+<p>
+  For this skill, the eval suite has seven fixtures — example registry emails — each paired with the structured output it should produce. To run them, just say "run the pricing eval suite" and the eval-runner subagent handles the rest.
+</p>
+
+<div class="eval-flow">
+  <div class="step start">A fixture<br><span style="color:var(--ink-muted); font-size:11px;">an example email</span></div>
+  <div class="arr">→</div>
+  <div class="step action">The extractor<br><span style="color:var(--ink-muted); font-size:11px;">parses the email</span></div>
+  <div class="arr">→</div>
+  <div class="step action">Diff vs expected<br><span style="color:var(--ink-muted); font-size:11px;">compare field by field</span></div>
+  <div class="arr">→</div>
+  <div class="step result">Pass / fail<br><span style="color:var(--ink-muted); font-size:11px;">written to a report</span></div>
+</div>
+
+<h3>What the seven fixtures cover</h3>
+<table class="heatmap">
+  <thead>
+    <tr><th style="width:32%;">Fixture</th><th>What it tests</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>single-tld-co</strong></td><td>The happy path: a clean .CO 90-Day Notice with full pricing.</td></tr>
+    <tr><td><strong>heads-up-org</strong></td><td>A casual internal heads-up missing most fields. The extractor must leave them empty, not invent values.</td></tr>
+    <tr><td><strong>forwarded-ai-reminder</strong></td><td>A forwarded REMINDER notice. The extractor must find the original external sender, not the internal forwarder.</td></tr>
+    <tr><td><strong>multi-tld-godaddy</strong></td><td>One notice covering three TLDs. Must produce three separate rows, not one combined row.</td></tr>
+    <tr><td><strong>premium-list-radix</strong></td><td>A tier-change notice with no flat prices. Must flag "Needs Review" rather than pretending it's a normal price change.</td></tr>
+    <tr><td><strong>ambiguous-date</strong></td><td>A date in 06/07/2026 format that could be June or July. Must flag the ambiguity rather than guess.</td></tr>
+    <tr><td><strong>missing-currency</strong></td><td>A notice that gives prices without a currency. Must leave the currency field empty.</td></tr>
+  </tbody>
+</table>
+
+<p>
+  Each fixture catches a specific kind of mistake. Together they form a small but meaningful safety net. Whenever the skill changes — its prompt, its instructions, the tools it uses — running the eval suite will tell you whether it still does what it should.
+</p>
+
+<!-- Section 8: Takeaways -->
+<h2>Five takeaways to keep</h2>
+<ol class="takeaways">
+  <li>Write descriptions that name the user's intent, not every possible mention of a topic.</li>
+  <li>Keep the skill body lean — orchestrate, and let supporting files hold the detail.</li>
+  <li>Design against the real tools you have, not the ones you wish you had.</li>
+  <li>Move anything that ages — paths, names, snapshots of data — out of the skill and into a config or data file.</li>
+  <li>Build a small set of eval fixtures from day one, even if it's just three. Future you will thank past you.</li>
+</ol>
+
+<!-- Section 9: Glossary -->
+<h2>Glossary</h2>
+<dl class="glossary">
+  <dt>Skill</dt>
+  <dd>A folder of instructions that Claude reads when triggered. The main file is called <em>SKILL.md</em>.</dd>
+
+  <dt>Frontmatter</dt>
+  <dd>The metadata block at the top of the SKILL.md file — name, description, allowed tools. Claude reads frontmatter for every skill at startup; it's how Claude decides which skill to fire.</dd>
+
+  <dt>Body</dt>
+  <dd>The procedure Claude follows when the skill is triggered. Loaded only when needed. Should stay short and focused.</dd>
+
+  <dt>Subagent</dt>
+  <dd>A specialised helper Claude can call from within a skill. Each subagent has its own narrow purpose and its own restricted set of tools, so a mistake in one place can't sprawl into the whole system.</dd>
+
+  <dt>Fixture</dt>
+  <dd>An example input — for this skill, a sample registry email — used to test that the skill handles a particular case correctly.</dd>
+
+  <dt>Expected file</dt>
+  <dd>A small file describing what the correct output for a given fixture should look like. Compared against actual output to determine pass or fail.</dd>
+
+  <dt>Eval</dt>
+  <dd>Short for "evaluation." A test run of the skill against fixtures to confirm it still behaves correctly. Like spell-check, but for skill behaviour.</dd>
+
+  <dt>Progressive disclosure</dt>
+  <dd>The principle that Claude only loads the parts of a skill it actually needs at any given moment. Frontmatter is always loaded, the body when triggered, supporting files only on demand.</dd>
+
+  <dt>M365 connector</dt>
+  <dd>The Microsoft 365 plugin that lets Claude read your Outlook, Teams, calendar, and SharePoint. As of writing it is read-only — Claude cannot send mail, save drafts, or modify files through it.</dd>
+
+  <dt>openpyxl</dt>
+  <dd>A Python library for reading and writing Excel spreadsheet files. Used by the scripts that update the tracker and the Order Box pricing file.</dd>
+</dl>
+
+<!-- Footer / further reading -->
+<footer>
+  <div class="further-reading">
+    <h3>Further reading</h3>
+    <ul>
+      <li><a href="https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices">Anthropic — Skill Authoring Best Practices</a></li>
+      <li><a href="https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview">Anthropic — Agent Skills Overview</a></li>
+      <li><a href="https://github.com/anthropics/skills">Anthropic skills repository — real-world examples</a></li>
+    </ul>
+  </div>
+  <p>Thanks to the teammate who wrote the v1 — the rebuild and this document only exist because there was a thoughtful starting point to learn from.</p>
+</footer>
+
+</div>
+</body>
+</html>
